@@ -1,0 +1,325 @@
+# Synthetic. Northwind Operations is not a real company.
+# Names, systems, and ticket numbers were made up for this example.
+
+name: Northwind Operations change sample
+
+configuration_items:
+  - id: ci-core-db
+    name: core-db-01
+    ci_type: database
+    environment: prod
+    owner: l.nguyen
+  - id: ci-core-app
+    name: core-banking
+    ci_type: application
+    environment: prod
+    owner: l.nguyen
+  - id: ci-payments-mid
+    name: payments-middleware
+    ci_type: application
+    environment: prod
+    owner: a.berg
+  - id: ci-payments
+    name: payments-switch
+    ci_type: application
+    environment: prod
+    owner: a.berg
+  - id: ci-mail
+    name: mail-gateway
+    ci_type: application
+    environment: prod
+    owner: d.okoye
+  - id: ci-edge
+    name: edge-fw-01
+    ci_type: network
+    environment: prod
+    owner: d.okoye
+  - id: ci-staging
+    name: core-banking-staging
+    ci_type: application
+    environment: staging
+    owner: l.nguyen
+
+dependencies:
+  - upstream: ci-core-db
+    downstream: ci-core-app
+  - upstream: ci-core-db
+    downstream: ci-payments-mid
+  - upstream: ci-payments-mid
+    downstream: ci-payments
+
+freeze_windows:
+  - id: freeze-year-end
+    name: year-end change freeze
+    start: "2026-12-15T00:00:00Z"
+    end: "2027-01-04T00:00:00Z"
+    environments: [prod]
+
+actions:
+  # CHG-2430 — standard certificate rotation. No overlap with anything else.
+  - op: open
+    id: CHG-2430
+    title: Rotate the mail gateway certificate
+    type: standard
+    requester: d.okoye
+    summary: Pre-approved certificate rotation. Same steps as the last three.
+    cis: [ci-mail]
+    window_start: "2026-11-20T05:00:00Z"
+    window_end: "2026-11-20T06:00:00Z"
+    actor: d.okoye
+    at: "2026-11-02T15:00:00Z"
+  - {op: submit, id: CHG-2430, actor: d.okoye, at: "2026-11-02T15:10:00Z"}
+  - {op: review, id: CHG-2430, actor: m.cho, at: "2026-11-03T14:00:00Z"}
+  - op: vote
+    id: CHG-2430
+    actor: m.cho
+    decision: approve
+    comment: Template matches the last rotation.
+    at: "2026-11-03T14:05:00Z"
+  - {op: approve, id: CHG-2430, actor: m.cho, at: "2026-11-03T14:06:00Z"}
+  - {op: schedule, id: CHG-2430, actor: m.cho, at: "2026-11-03T14:10:00Z"}
+
+  # CHG-2411 — normal patch on the database. Scheduled before the overlapping requests exist.
+  - op: open
+    id: CHG-2411
+    title: Patch core-db-01
+    type: normal
+    requester: r.patel
+    summary: November vendor security patch. Backout is the previous image. Staging ran the same bundle on Nov 8.
+    cis: [ci-core-db]
+    window_start: "2026-11-18T01:00:00Z"
+    window_end: "2026-11-18T03:00:00Z"
+    actor: r.patel
+    at: "2026-11-10T15:00:00Z"
+  - {op: submit, id: CHG-2411, actor: r.patel, at: "2026-11-10T15:20:00Z"}
+  - {op: review, id: CHG-2411, actor: m.cho, at: "2026-11-11T13:00:00Z"}
+  - op: vote
+    id: CHG-2411
+    actor: m.cho
+    decision: approve
+    comment: Backout was rehearsed on staging.
+    at: "2026-11-11T13:10:00Z"
+  - op: vote
+    id: CHG-2411
+    actor: l.nguyen
+    decision: approve
+    comment: Service owner ok. Replica lag was the only worry and staging was fine.
+    at: "2026-11-11T16:40:00Z"
+  - {op: approve, id: CHG-2411, actor: m.cho, at: "2026-11-11T16:45:00Z"}
+  - {op: schedule, id: CHG-2411, actor: m.cho, at: "2026-11-12T09:00:00Z"}
+
+  # CHG-2418 — same database, overlapping hour. CAB wrote down why that was allowed.
+  - op: open
+    id: CHG-2418
+    title: Rebuild indexes on core-db-01
+    type: normal
+    requester: a.berg
+    summary: Index rebuild after the patch. It cannot start until 2411 confirms a clean backup.
+    cis: [ci-core-db]
+    window_start: "2026-11-18T02:00:00Z"
+    window_end: "2026-11-18T04:00:00Z"
+    actor: a.berg
+    at: "2026-11-12T15:00:00Z"
+  - {op: submit, id: CHG-2418, actor: a.berg, at: "2026-11-12T15:20:00Z"}
+  - {op: review, id: CHG-2418, actor: m.cho, at: "2026-11-13T11:00:00Z"}
+  - op: vote
+    id: CHG-2418
+    actor: m.cho
+    decision: approve
+    comment: Same DBA is on both windows.
+    at: "2026-11-13T11:10:00Z"
+  - {op: vote, id: CHG-2418, actor: l.nguyen, decision: approve, at: "2026-11-13T15:00:00Z"}
+  - {op: approve, id: CHG-2418, actor: m.cho, at: "2026-11-13T15:05:00Z"}
+  - op: schedule
+    id: CHG-2418
+    actor: m.cho
+    at: "2026-11-13T15:10:00Z"
+    conflict_exception: "CAB accepted a sequenced overlap with CHG-2411. 2418 waits for that change to confirm the backup."
+
+  # CHG-2444 — payments depends on the database through middleware. Left unscheduled on purpose.
+  - op: open
+    id: CHG-2444
+    title: Raise the payments switch timeout
+    type: normal
+    requester: a.berg
+    summary: Timeout from 2s to 5s. The app change is small, but payments-switch reads core-db-01.
+    cis: [ci-payments]
+    window_start: "2026-11-18T01:10:00Z"
+    window_end: "2026-11-18T01:40:00Z"
+    actor: a.berg
+    at: "2026-11-14T10:00:00Z"
+  - {op: submit, id: CHG-2444, actor: a.berg, at: "2026-11-14T10:15:00Z"}
+  - {op: review, id: CHG-2444, actor: m.cho, at: "2026-11-14T13:00:00Z"}
+  - {op: vote, id: CHG-2444, actor: m.cho, decision: approve, at: "2026-11-14T13:05:00Z"}
+  - {op: vote, id: CHG-2444, actor: l.nguyen, decision: approve, at: "2026-11-14T16:00:00Z"}
+  - {op: approve, id: CHG-2444, actor: m.cho, at: "2026-11-14T16:05:00Z"}
+
+  # CHG-2480 — rejected. Window would have overlapped the patch; it never gets that far.
+  - op: open
+    id: CHG-2480
+    title: Drop customer.legacy_pin from core-db-01
+    type: normal
+    requester: a.berg
+    summary: Column drop. Asked for alongside the patch window.
+    cis: [ci-core-db]
+    window_start: "2026-11-18T01:00:00Z"
+    window_end: "2026-11-18T03:00:00Z"
+    actor: a.berg
+    at: "2026-11-15T09:30:00Z"
+  - {op: submit, id: CHG-2480, actor: a.berg, at: "2026-11-15T09:40:00Z"}
+  - {op: review, id: CHG-2480, actor: m.cho, at: "2026-11-15T11:00:00Z"}
+  - op: vote
+    id: CHG-2480
+    actor: l.nguyen
+    decision: reject
+    comment: No verified backup of the column. Export it and come back.
+    at: "2026-11-15T11:20:00Z"
+  - op: reject
+    id: CHG-2480
+    actor: m.cho
+    reason: Rejected in CAB. Export the column and open a new change.
+    at: "2026-11-15T11:25:00Z"
+  - {op: close, id: CHG-2480, actor: m.cho, at: "2026-11-15T11:30:00Z"}
+
+  # CHG-2490 — still a draft. Same window as the patch, so a bug that counts drafts would show a conflict.
+  - op: open
+    id: CHG-2490
+    title: Vacuum core-db-01
+    type: normal
+    requester: r.patel
+    summary: Draft only. Not submitted.
+    cis: [ci-core-db]
+    window_start: "2026-11-18T01:00:00Z"
+    window_end: "2026-11-18T03:00:00Z"
+    actor: r.patel
+    at: "2026-11-17T18:00:00Z"
+
+  # CHG-2411 runs, then a short review.
+  - op: implement
+    id: CHG-2411
+    actor: r.patel
+    success: true
+    summary: Patch applied. Replica caught up. Checksums match.
+    at: "2026-11-18T02:40:00Z"
+  - op: incident
+    id: INC-880
+    title: Post-implementation review for the core-db-01 patch
+    severity: sev4
+    actor: m.cho
+    at: "2026-11-18T03:05:00Z"
+  - op: link
+    change: CHG-2411
+    incident: INC-880
+    kind: post_implementation_review
+    note: No residual risk. Replica lag back under a second.
+    actor: m.cho
+    at: "2026-11-18T03:10:00Z"
+  - {op: close, id: CHG-2411, actor: m.cho, at: "2026-11-18T03:15:00Z"}
+
+  - op: implement
+    id: CHG-2430
+    actor: d.okoye
+    success: true
+    summary: Certificate installed. Mail accepted a message from outside.
+    at: "2026-11-20T05:40:00Z"
+  - {op: close, id: CHG-2430, actor: m.cho, at: "2026-11-20T06:05:00Z"}
+
+  # CHG-2470 — staging rehearsal fails. The close carries INC-914 as a failed_change.
+  - op: open
+    id: CHG-2470
+    title: Migrate the staging schema to 4.8
+    type: normal
+    requester: r.patel
+    summary: Staging only. Rehearsal for the prod deploy.
+    cis: [ci-staging]
+    window_start: "2026-11-25T01:00:00Z"
+    window_end: "2026-11-25T02:00:00Z"
+    actor: r.patel
+    at: "2026-11-21T10:00:00Z"
+  - {op: submit, id: CHG-2470, actor: r.patel, at: "2026-11-21T10:15:00Z"}
+  - {op: review, id: CHG-2470, actor: m.cho, at: "2026-11-21T14:00:00Z"}
+  - {op: vote, id: CHG-2470, actor: m.cho, decision: approve, at: "2026-11-21T14:05:00Z"}
+  - {op: vote, id: CHG-2470, actor: l.nguyen, decision: approve, at: "2026-11-21T16:00:00Z"}
+  - {op: approve, id: CHG-2470, actor: m.cho, at: "2026-11-21T16:05:00Z"}
+  - {op: schedule, id: CHG-2470, actor: m.cho, at: "2026-11-21T16:10:00Z"}
+  - op: implement
+    id: CHG-2470
+    actor: r.patel
+    success: false
+    summary: Aborted. Migration 018 failed its checksum. Schema rolled back.
+    at: "2026-11-25T01:22:00Z"
+  - op: incident
+    id: INC-914
+    title: Staging migration 018 rolled back
+    severity: sev3
+    actor: r.patel
+    at: "2026-11-25T01:30:00Z"
+  - op: link
+    change: CHG-2470
+    incident: INC-914
+    kind: failed_change
+    note: Checksum failed. Staging only, no prod impact.
+    actor: r.patel
+    at: "2026-11-25T01:35:00Z"
+  - {op: close, id: CHG-2470, actor: m.cho, at: "2026-11-25T02:00:00Z"}
+
+  # CHG-2466 — normal change inside the year-end freeze. Approved, not scheduled.
+  - op: open
+    id: CHG-2466
+    title: Deploy core-banking 4.8.2
+    type: normal
+    requester: r.patel
+    summary: Regular app deploy. The window sits inside the year-end freeze.
+    cis: [ci-core-app]
+    window_start: "2026-12-20T06:00:00Z"
+    window_end: "2026-12-20T08:00:00Z"
+    actor: r.patel
+    at: "2026-12-18T11:00:00Z"
+  - {op: submit, id: CHG-2466, actor: r.patel, at: "2026-12-18T11:15:00Z"}
+  - {op: review, id: CHG-2466, actor: m.cho, at: "2026-12-18T15:00:00Z"}
+  - {op: vote, id: CHG-2466, actor: m.cho, decision: approve, at: "2026-12-18T15:05:00Z"}
+  - {op: vote, id: CHG-2466, actor: l.nguyen, decision: approve, at: "2026-12-18T16:30:00Z"}
+  - {op: approve, id: CHG-2466, actor: m.cho, at: "2026-12-18T16:40:00Z"}
+
+  # CHG-2450 — emergency during the freeze. The freeze is reported and does not block.
+  - op: incident
+    id: INC-901
+    title: Inbound scan against the edge firewall
+    severity: sev2
+    actor: d.okoye
+    at: "2026-12-20T03:10:00Z"
+  - op: open
+    id: CHG-2450
+    title: Block a scanning subnet on the edge firewall
+    type: emergency
+    requester: d.okoye
+    summary: Drop inbound from 203.0.113.0/24. Opened because of INC-901.
+    cis: [ci-edge]
+    window_start: "2026-12-20T04:00:00Z"
+    window_end: "2026-12-20T04:30:00Z"
+    actor: d.okoye
+    at: "2026-12-20T03:20:00Z"
+  - op: link
+    change: CHG-2450
+    incident: INC-901
+    kind: prompted_by
+    note: Opened from the scanning incident.
+    actor: d.okoye
+    at: "2026-12-20T03:22:00Z"
+  - {op: submit, id: CHG-2450, actor: d.okoye, at: "2026-12-20T03:25:00Z"}
+  - {op: review, id: CHG-2450, actor: m.cho, at: "2026-12-20T03:30:00Z"}
+  - op: vote
+    id: CHG-2450
+    actor: s.ibrahim
+    decision: approve
+    comment: Emergency authority. Rule is a /24 drop, not a broader block.
+    at: "2026-12-20T03:35:00Z"
+  - {op: approve, id: CHG-2450, actor: m.cho, at: "2026-12-20T03:36:00Z"}
+  - {op: schedule, id: CHG-2450, actor: m.cho, at: "2026-12-20T03:40:00Z"}
+  - op: implement
+    id: CHG-2450
+    actor: d.okoye
+    success: true
+    summary: 203.0.113.0/24 dropped on the edge. No collateral blocks seen.
+    at: "2026-12-20T04:20:00Z"
+  - {op: close, id: CHG-2450, actor: m.cho, at: "2026-12-20T04:40:00Z"}

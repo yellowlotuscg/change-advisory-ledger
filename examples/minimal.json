@@ -1,0 +1,75 @@
+{
+  "name": "Minimal certificate rotation",
+  "configuration_items": [
+    {
+      "id": "ci-mail",
+      "name": "mail-gateway",
+      "ci_type": "application",
+      "environment": "prod",
+      "owner": "d.okoye"
+    }
+  ],
+  "dependencies": [],
+  "freeze_windows": [],
+  "actions": [
+    {
+      "op": "open",
+      "id": "CHG-3001",
+      "title": "Rotate the mail gateway certificate",
+      "type": "standard",
+      "requester": "d.okoye",
+      "summary": "Same steps as the last rotation. Pre-approved model, one recorded vote.",
+      "cis": ["ci-mail"],
+      "window_start": "2026-11-20T05:00:00Z",
+      "window_end": "2026-11-20T06:00:00Z",
+      "actor": "d.okoye",
+      "at": "2026-11-02T15:00:00Z"
+    },
+    {
+      "op": "submit",
+      "id": "CHG-3001",
+      "actor": "d.okoye",
+      "at": "2026-11-02T15:10:00Z"
+    },
+    {
+      "op": "review",
+      "id": "CHG-3001",
+      "actor": "m.cho",
+      "at": "2026-11-03T14:00:00Z"
+    },
+    {
+      "op": "vote",
+      "id": "CHG-3001",
+      "actor": "m.cho",
+      "decision": "approve",
+      "comment": "Template matches the last three rotations.",
+      "at": "2026-11-03T14:05:00Z"
+    },
+    {
+      "op": "approve",
+      "id": "CHG-3001",
+      "actor": "m.cho",
+      "at": "2026-11-03T14:06:00Z"
+    },
+    {
+      "op": "schedule",
+      "id": "CHG-3001",
+      "actor": "m.cho",
+      "at": "2026-11-03T14:10:00Z"
+    },
+    {
+      "op": "implement",
+      "id": "CHG-3001",
+      "actor": "d.okoye",
+      "success": true,
+      "summary": "New certificate installed. Mail flow checked from outside.",
+      "at": "2026-11-20T05:40:00Z"
+    },
+    {
+      "op": "close",
+      "id": "CHG-3001",
+      "actor": "m.cho",
+      "at": "2026-11-20T06:05:00Z"
+    }
+  ]
+}

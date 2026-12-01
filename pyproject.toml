@@ -11,6 +11,9 @@ dependencies = ["PyYAML>=6"]
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff==0.17.6"]
 
+[project.scripts]
+cal = "change_advisory_ledger.cli:console_main"
+
 [build-system]
 requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
